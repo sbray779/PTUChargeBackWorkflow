@@ -1,0 +1,24 @@
+<policies>
+  <inbound>
+    <base />
+    <!-- The routing policy must set backendHost to the host actually selected. -->
+    <choose>
+      <when condition="@(context.Variables.ContainsKey(&quot;backendHost&quot;) &amp;&amp; context.Request.MatchedParameters.ContainsKey(&quot;deployment-id&quot;))">
+        <llm-emit-token-metric namespace="llm-token-metrics">
+          <dimension name="Subscription ID" />
+          <dimension name="Deployment" value="@(context.Request.MatchedParameters[&quot;deployment-id&quot;])" />
+          <dimension name="Backend" value="@((string)context.Variables[&quot;backendHost&quot;])" />
+        </llm-emit-token-metric>
+      </when>
+    </choose>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
