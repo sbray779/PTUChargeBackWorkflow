@@ -10,6 +10,7 @@
     - Log Analytics workspace for error logging
     - Data Collection Rule and Endpoint for error handling
     - All necessary RBAC role assignments
+    - Optional App Insights cached-metric source configured in the Bicep parameters file
 
 .PARAMETER ResourceGroupName
     The name of the resource group where resources will be deployed. If not provided, a random name will be generated.
@@ -126,6 +127,8 @@ Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Gray
 Write-Host "  Location: $Location" -ForegroundColor Gray
 Write-Host "  Source Workspace: $SourceLogAnalyticsWorkspace" -ForegroundColor Gray
 Write-Host "  Source Workspace RG: $SourceWorkspaceResourceGroup" -ForegroundColor Gray
+Write-Host "  Cached metrics: set appInsightsResourceId and optional appInsightsWorkspaceResourceId in $ParametersFile" -ForegroundColor Gray
+Write-Host "  APIM policies and workspace transformations are not deployed by this script" -ForegroundColor Yellow
 Write-Host ""
 
 Write-Host "Step 1: Verifying Resource Group..." -ForegroundColor Cyan
