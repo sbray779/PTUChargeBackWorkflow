@@ -23,18 +23,78 @@
               "name": "TimeChunks",
               "type": "array",
               "value": [
-                { "chunkId": 1, "hoursAgo": 24, "hoursUntil": 22, "blobName": "chargeBack-chunk-01-21h-23h.csv" },
-                { "chunkId": 2, "hoursAgo": 22, "hoursUntil": 20, "blobName": "chargeBack-chunk-02-23h-01h.csv" },
-                { "chunkId": 3, "hoursAgo": 20, "hoursUntil": 18, "blobName": "chargeBack-chunk-03-01h-03h.csv" },
-                { "chunkId": 4, "hoursAgo": 18, "hoursUntil": 16, "blobName": "chargeBack-chunk-04-03h-05h.csv" },
-                { "chunkId": 5, "hoursAgo": 16, "hoursUntil": 14, "blobName": "chargeBack-chunk-05-05h-07h.csv" },
-                { "chunkId": 6, "hoursAgo": 14, "hoursUntil": 12, "blobName": "chargeBack-chunk-06-07h-09h.csv" },
-                { "chunkId": 7, "hoursAgo": 12, "hoursUntil": 10, "blobName": "chargeBack-chunk-07-09h-11h.csv" },
-                { "chunkId": 8, "hoursAgo": 10, "hoursUntil": 8, "blobName": "chargeBack-chunk-08-11h-13h.csv" },
-                { "chunkId": 9, "hoursAgo": 8, "hoursUntil": 6, "blobName": "chargeBack-chunk-09-13h-15h.csv" },
-                { "chunkId": 10, "hoursAgo": 6, "hoursUntil": 4, "blobName": "chargeBack-chunk-10-15h-17h.csv" },
-                { "chunkId": 11, "hoursAgo": 4, "hoursUntil": 2, "blobName": "chargeBack-chunk-11-17h-19h.csv" },
-                { "chunkId": 12, "hoursAgo": 2, "hoursUntil": 0, "blobName": "chargeBack-chunk-12-19h-21h.csv" }
+                {
+                  "chunkId": 1,
+                  "hoursAgo": 24,
+                  "hoursUntil": 22,
+                  "blobName": "chargeBack-chunk-01-21h-23h.csv"
+                },
+                {
+                  "chunkId": 2,
+                  "hoursAgo": 22,
+                  "hoursUntil": 20,
+                  "blobName": "chargeBack-chunk-02-23h-01h.csv"
+                },
+                {
+                  "chunkId": 3,
+                  "hoursAgo": 20,
+                  "hoursUntil": 18,
+                  "blobName": "chargeBack-chunk-03-01h-03h.csv"
+                },
+                {
+                  "chunkId": 4,
+                  "hoursAgo": 18,
+                  "hoursUntil": 16,
+                  "blobName": "chargeBack-chunk-04-03h-05h.csv"
+                },
+                {
+                  "chunkId": 5,
+                  "hoursAgo": 16,
+                  "hoursUntil": 14,
+                  "blobName": "chargeBack-chunk-05-05h-07h.csv"
+                },
+                {
+                  "chunkId": 6,
+                  "hoursAgo": 14,
+                  "hoursUntil": 12,
+                  "blobName": "chargeBack-chunk-06-07h-09h.csv"
+                },
+                {
+                  "chunkId": 7,
+                  "hoursAgo": 12,
+                  "hoursUntil": 10,
+                  "blobName": "chargeBack-chunk-07-09h-11h.csv"
+                },
+                {
+                  "chunkId": 8,
+                  "hoursAgo": 10,
+                  "hoursUntil": 8,
+                  "blobName": "chargeBack-chunk-08-11h-13h.csv"
+                },
+                {
+                  "chunkId": 9,
+                  "hoursAgo": 8,
+                  "hoursUntil": 6,
+                  "blobName": "chargeBack-chunk-09-13h-15h.csv"
+                },
+                {
+                  "chunkId": 10,
+                  "hoursAgo": 6,
+                  "hoursUntil": 4,
+                  "blobName": "chargeBack-chunk-10-15h-17h.csv"
+                },
+                {
+                  "chunkId": 11,
+                  "hoursAgo": 4,
+                  "hoursUntil": 2,
+                  "blobName": "chargeBack-chunk-11-17h-19h.csv"
+                },
+                {
+                  "chunkId": 12,
+                  "hoursAgo": 2,
+                  "hoursUntil": 0,
+                  "blobName": "chargeBack-chunk-12-19h-21h.csv"
+                }
               ]
             }
           ]
@@ -147,7 +207,7 @@
                 "Prefer": "wait=60"
               },
               "body": {
-                "query": "let reportEnd = datetime_add('hour', @{int(appsetting('REPORT_END_HOUR'))}, startofday(now() - 1d)); let chunkStart = datetime_add('hour', -@{items('Process_Time_Chunks')['hoursAgo']}, reportEnd); let chunkEnd = datetime_add('hour', -@{items('Process_Time_Chunks')['hoursUntil']}, reportEnd); let llmAgg = ApiManagementGatewayLlmLog | where TimeGenerated >= chunkStart and TimeGenerated < chunkEnd | where SequenceNumber == 0 | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens) by CorrelationId; ApiManagementGatewayLogs | where TimeGenerated >= chunkStart and TimeGenerated < chunkEnd | where ResponseCode !in (401, 403, 404) | join hint.strategy=shuffle kind=inner llmAgg on CorrelationId | extend ParsedUrl = parse_url(BackendUrl) | extend ExtractedEndpoint = strcat(tostring(ParsedUrl.Scheme), '://', tostring(ParsedUrl.Host), '/') | extend DeploymentFromUrl = extract('/openai/deployments/([^/]+)/', 1, BackendUrl) | extend Luma = extract('^([0-9]{6})', 1, ApimSubscriptionId), Workspace = extract('^[0-9]{6}-(.+)$', 1, ApimSubscriptionId) | join kind=leftouter (CognitiveServicesInventory_CL | summarize arg_max(TimeGenerated, *) by AccountEndpoint, DeploymentName | project AccountEndpoint, CogSvcDeploymentName = DeploymentName, CogSvcModelName = ModelName, CogSvcSkuName = SkuName, CogSvcSkuCapacity = SkuCapacity, CogSvcAccountName = AccountName, CogSvcSubscriptionId = SubscriptionId, CogSvcAccountId = AccountId) on $left.ExtractedEndpoint == $right.AccountEndpoint, $left.DeploymentFromUrl == $right.CogSvcDeploymentName | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Regions = strcat_array(make_set(Region, 8), '; '), CallerIpAddresses = strcat_array(make_set(CallerIpAddress, 8), '; '), Calls = count() by ProductId, DeploymentFromUrl, ExtractedEndpoint, BackendId, CogSvcModelName, CogSvcSkuName, CogSvcSkuCapacity, CogSvcAccountName, CogSvcSubscriptionId, CogSvcAccountId, Luma, Workspace | project ProductId, Luma, Workspace, DeploymentName = DeploymentFromUrl, ModelName = CogSvcModelName, AccountName = CogSvcAccountName, SubscriptionId = CogSvcSubscriptionId, ResourceID = CogSvcAccountId, SkuName = CogSvcSkuName, SkuCapacity = CogSvcSkuCapacity, BackendId, Endpoint = ExtractedEndpoint, PromptTokens, CompletionTokens, TotalTokens, Calls, FirstSeen, LastSeen, Regions, CallerIpAddresses | order by ProductId asc, TotalTokens desc"
+                "query": "let reportEnd = datetime_add('hour', @{int(appsetting('REPORT_END_HOUR'))}, startofday(now() - 1d)); let chunkStart = datetime_add('hour', -@{items('Process_Time_Chunks')['hoursAgo']}, reportEnd); let chunkEnd = datetime_add('hour', -@{items('Process_Time_Chunks')['hoursUntil']}, reportEnd); let llmAgg = ApiManagementGatewayLlmLog | where TimeGenerated >= chunkStart and TimeGenerated < chunkEnd | where SequenceNumber == 0 | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens) by CorrelationId; ApiManagementGatewayLogs | where TimeGenerated >= chunkStart and TimeGenerated < chunkEnd | where ResponseCode !in (401, 403, 404) | join hint.strategy=shuffle kind=inner llmAgg on CorrelationId | extend ParsedUrl = parse_url(BackendUrl) | extend BackendHost = tolower(tostring(ParsedUrl.Host)) | extend ExtractedEndpoint = strcat(tostring(ParsedUrl.Scheme), '://', tostring(ParsedUrl.Host), '/') | extend DeploymentFromUrl = extract('/openai/deployments/([^/]+)/', 1, BackendUrl) | extend Luma = extract('^([0-9]{6})', 1, ApimSubscriptionId), Workspace = extract('^[0-9]{6}-(.+)$', 1, ApimSubscriptionId) | join kind=leftouter (CognitiveServicesInventory_CL | summarize arg_max(TimeGenerated, *) by AccountEndpoint, DeploymentName | project AccountEndpoint, CogSvcDeploymentName = DeploymentName, CogSvcModelName = ModelName, CogSvcSkuName = SkuName, CogSvcSkuCapacity = SkuCapacity, CogSvcAccountName = AccountName, CogSvcSubscriptionId = SubscriptionId, CogSvcAccountId = AccountId) on $left.ExtractedEndpoint == $right.AccountEndpoint, $left.DeploymentFromUrl == $right.CogSvcDeploymentName | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Regions = strcat_array(make_set(Region, 8), '; '), CallerIpAddresses = strcat_array(make_set(CallerIpAddress, 8), '; '), Calls = count() by ApimSubscriptionId, BackendHost, ProductId, DeploymentFromUrl, ExtractedEndpoint, BackendId, CogSvcModelName, CogSvcSkuName, CogSvcSkuCapacity, CogSvcAccountName, CogSvcSubscriptionId, CogSvcAccountId, Luma, Workspace | project ProductId, Luma, Workspace, DeploymentName = DeploymentFromUrl, ModelName = CogSvcModelName, AccountName = CogSvcAccountName, SubscriptionId = CogSvcSubscriptionId, ResourceID = CogSvcAccountId, SkuName = CogSvcSkuName, SkuCapacity = CogSvcSkuCapacity, BackendId, Endpoint = ExtractedEndpoint, PromptTokens, CompletionTokens, TotalTokens, Calls, FirstSeen, LastSeen, Regions, CallerIpAddresses, ApimSubscriptionId, BackendHost | order by ProductId asc, TotalTokens desc"
               },
               "authentication": {
                 "type": "ManagedServiceIdentity",
@@ -296,7 +356,9 @@
                 "FirstSeen": "@item()[16]",
                 "LastSeen": "@item()[17]",
                 "Regions": "@item()[18]",
-                "CallerIpAddresses": "@item()[19]"
+                "CallerIpAddresses": "@item()[19]",
+                "ApimSubscriptionId": "@item()[20]",
+                "BackendHost": "@item()[21]"
               }
             },
             "runAfter": {
@@ -334,7 +396,9 @@
                 "FirstSeen": "@item()['FirstSeen']",
                 "LastSeen": "@item()['LastSeen']",
                 "Regions": "@item()['Regions']",
-                "CallerIpAddresses": "@item()['CallerIpAddresses']"
+                "CallerIpAddresses": "@item()['CallerIpAddresses']",
+                "ApimSubscriptionId": "@item()['ApimSubscriptionId']",
+                "BackendHost": "@item()['BackendHost']"
               }
             },
             "runAfter": {
@@ -454,7 +518,7 @@
           }
         },
         "runAfter": {
-          "Initialize_Batch_Write_Failed": [
+          "Initialize_Cached_Batch_Offset": [
             "Succeeded"
           ]
         },
@@ -510,13 +574,17 @@
         "runAfter": {
           "Fail_If_Batch_Write_Failed": [
             "Succeeded"
+          ],
+          "Reset_Failed_Cached_Expected": [
+            "Succeeded",
+            "Skipped"
           ]
         }
       },
       "Poll_For_Ingestion": {
         "type": "Until",
         "description": "Poll ChargeBackChunks_CL every 30 seconds until the number of distinct ingested ChunkIds matches ExpectedChunkCount. Exits immediately if ExpectedChunkCount is 0 (all chunks were empty). Times out after 20 minutes.",
-        "expression": "@greaterOrEquals(coalesce(body('Check_Ingestion_Count')?['tables']?[0]?['rows']?[0]?[0], 0), variables('ExpectedChunkCount'))",
+        "expression": "@and(greaterOrEquals(coalesce(body('Check_Ingestion_Count')?['tables']?[0]?['rows']?[0]?[0], 0), variables('ExpectedChunkCount')), greaterOrEquals(coalesce(body('Check_Ingestion_Count')?['tables']?[0]?['rows']?[0]?[1], 0), variables('ExpectedCachedRows')))",
         "limit": {
           "count": 40,
           "timeout": "PT20M"
@@ -533,7 +601,7 @@
                 "Prefer": "wait=600"
               },
               "body": {
-                "query": "union isfuzzy=true ChargeBackChunks_CL | where WorkflowRunId == '@{variables('WorkflowRunId')}' | summarize IngestedChunks = dcount(ChunkId)"
+                "query": "let runId = '@{variables('WorkflowRunId')}'; let c = toscalar(ChargeBackChunks_CL | where WorkflowRunId == runId | summarize dcount(ChunkId)); let m = toscalar(CachedTokenChunks_CL | where WorkflowRunId == runId | summarize by SubscriptionId, Deployment, Backend | count); print IngestedChunks = c, IngestedCachedRows = m"
               },
               "authentication": {
                 "type": "ManagedServiceIdentity",
@@ -577,7 +645,7 @@
             "Prefer": "wait=60"
           },
           "body": {
-            "query": "let runId = '@{variables('WorkflowRunId')}'; let reportDate = '@{variables('ReportDate')}'; union isfuzzy=true ChargeBackChunks_CL | where ReportDate == reportDate and WorkflowRunId == runId | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens), FirstSeen = min(FirstSeen), LastSeen = max(LastSeen), Regions = strcat_array(make_set(Regions), '; '), CallerIpAddresses = strcat_array(make_set(CallerIpAddresses), '; '), Calls = sum(Calls) by ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, SubscriptionId, ResourceID, SkuName, SkuCapacity, BackendId, Endpoint | project ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, SubscriptionId, ResourceID, SkuName, SkuCapacity, BackendId, Endpoint, PromptTokens, CompletionTokens, TotalTokens, Calls, FirstSeen, LastSeen, Regions, CallerIpAddresses | order by ProductId asc, TotalTokens desc"
+            "query": "let runId = '@{variables('WorkflowRunId')}'; let reportDate = '@{variables('ReportDate')}'; let cachedAvailable = @{if(variables('CachedSourceAvailable'), 'true', 'false')}; let base = materialize(ChargeBackChunks_CL | where ReportDate == reportDate and WorkflowRunId == runId | summarize TotalTokens = sum(TotalTokens), CompletionTokens = sum(CompletionTokens), PromptTokens = sum(PromptTokens), FirstSeen = min(FirstSeen), LastSeen = max(LastSeen), Regions = strcat_array(make_set(Regions), '; '), CallerIpAddresses = strcat_array(make_set(CallerIpAddresses), '; '), Calls = sum(Calls) by ApimSubscriptionId, BackendHost, ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, SubscriptionId, ResourceID, SkuName, SkuCapacity, BackendId, Endpoint | extend KeySubscription = tostring(ApimSubscriptionId), KeyDeployment = tostring(DeploymentName), KeyBackend = tolower(tostring(BackendHost))); let groups = materialize(base | summarize GroupCount = count() by KeySubscription, KeyDeployment, KeyBackend); let cached = materialize(CachedTokenChunks_CL | where cachedAvailable and ReportDate == reportDate and WorkflowRunId == runId | summarize arg_max(TimeGenerated, *) by SubscriptionId, Deployment, Backend | extend KeySubscription = tostring(SubscriptionId), KeyDeployment = tostring(Deployment), KeyBackend = tolower(tostring(parse_url(iff(Backend startswith 'http', Backend, strcat('https://', Backend))).Host)) | summarize MetricCachedTokens = sum(CachedTokens) by KeySubscription, KeyDeployment, KeyBackend); let matched = base | join kind=leftouter groups on KeySubscription, KeyDeployment, KeyBackend | join kind=leftouter cached on KeySubscription, KeyDeployment, KeyBackend | extend CachedSourceMatched = cachedAvailable and isnotempty(KeySubscription) and isnotempty(KeyDeployment) and isnotempty(KeyBackend) and GroupCount == 1 and isnotnull(MetricCachedTokens) | extend CachedTokens = iff(CachedSourceMatched, tolong(MetricCachedTokens), long(null)), CachedSourceStatus = case(not(cachedAvailable), 'Unavailable', GroupCount > 1, 'Ambiguous', CachedSourceMatched, 'Matched', 'NoMetric') | extend NonCachedPromptTokens = iff(CachedSourceMatched, max_of(0, tolong(PromptTokens) - CachedTokens), long(null)), ReportDate = reportDate | project ReportDate, ApimSubscriptionId, ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, ResourceID, SubscriptionId, SkuName, SkuCapacity, BackendHost, PromptTokens, CachedTokens, NonCachedPromptTokens, CompletionTokens, TotalTokens, Calls, CachedSourceMatched, FirstSeen, LastSeen, BackendId, Endpoint, Regions, CallerIpAddresses, CachedSourceStatus; let unmatched = cached | join kind=leftouter groups on KeySubscription, KeyDeployment, KeyBackend | where isnull(GroupCount) or GroupCount != 1 or isempty(KeySubscription) or isempty(KeyDeployment) or isempty(KeyBackend) | extend ReportDate = reportDate, ApimSubscriptionId = KeySubscription, DeploymentName = KeyDeployment, BackendHost = KeyBackend, CachedTokens = tolong(MetricCachedTokens), CachedSourceMatched = false, CachedSourceStatus = iff(GroupCount > 1, 'AmbiguousMetric', 'UnmatchedMetric'), ProductId = '', Luma = '', Workspace = '', ModelName = '', AccountName = '', ResourceID = '', SubscriptionId = '', SkuName = '', SkuCapacity = long(null), PromptTokens = long(null), NonCachedPromptTokens = long(null), CompletionTokens = long(null), TotalTokens = long(null), Calls = long(null), FirstSeen = datetime(null), LastSeen = datetime(null), BackendId = '', Endpoint = '', Regions = '', CallerIpAddresses = '' | project ReportDate, ApimSubscriptionId, ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, ResourceID, SubscriptionId, SkuName, SkuCapacity, BackendHost, PromptTokens, CachedTokens, NonCachedPromptTokens, CompletionTokens, TotalTokens, Calls, CachedSourceMatched, FirstSeen, LastSeen, BackendId, Endpoint, Regions, CallerIpAddresses, CachedSourceStatus; matched | union unmatched"
           },
           "authentication": {
             "type": "ManagedServiceIdentity",
@@ -586,9 +654,8 @@
           }
         },
         "runAfter": {
-          "Poll_For_Ingestion": [
-            "Succeeded",
-            "TimedOut"
+          "Check_Cached_Ingestion": [
+            "Succeeded"
           ]
         },
         "runtimeConfiguration": {
@@ -712,26 +779,33 @@
         "inputs": {
           "from": "@if(equals(outputs('Get_Daily_Results')?['tables']?[0]?['rows'], null), json('[]'), outputs('Get_Daily_Results')?['tables']?[0]?['rows'])",
           "select": {
-            "ProductId": "@item()[0]",
-            "Luma": "@item()[1]",
-            "Workspace": "@item()[2]",
-            "DeploymentName": "@item()[3]",
-            "ModelName": "@item()[4]",
-            "AccountName": "@item()[5]",
-            "SubscriptionId": "@item()[6]",
-            "ResourceID": "@item()[7]",
-            "SkuName": "@item()[8]",
-            "SkuCapacity": "@item()[9]",
-            "BackendId": "@item()[10]",
-            "Endpoint": "@item()[11]",
-            "PromptTokens": "@item()[12]",
-            "CompletionTokens": "@item()[13]",
-            "TotalTokens": "@item()[14]",
-            "Calls": "@item()[15]",
-            "FirstSeen": "@item()[16]",
-            "LastSeen": "@item()[17]",
-            "Regions": "@item()[18]",
-            "CallerIpAddresses": "@item()[19]"
+            "ReportDate": "@item()[0]",
+            "ApimSubscriptionId": "@item()[1]",
+            "ProductId": "@item()[2]",
+            "Luma": "@item()[3]",
+            "Workspace": "@item()[4]",
+            "DeploymentName": "@item()[5]",
+            "ModelName": "@item()[6]",
+            "AccountName": "@item()[7]",
+            "ResourceID": "@item()[8]",
+            "SubscriptionId": "@item()[9]",
+            "SkuName": "@item()[10]",
+            "SkuCapacity": "@item()[11]",
+            "BackendHost": "@item()[12]",
+            "PromptTokens": "@item()[13]",
+            "CachedTokens": "@item()[14]",
+            "NonCachedPromptTokens": "@item()[15]",
+            "CompletionTokens": "@item()[16]",
+            "TotalTokens": "@item()[17]",
+            "Calls": "@item()[18]",
+            "CachedSourceMatched": "@item()[19]",
+            "FirstSeen": "@item()[20]",
+            "LastSeen": "@item()[21]",
+            "BackendId": "@item()[22]",
+            "Endpoint": "@item()[23]",
+            "Regions": "@item()[24]",
+            "CallerIpAddresses": "@item()[25]",
+            "CachedSourceStatus": "@item()[26]"
           }
         },
         "runAfter": {
@@ -850,23 +924,439 @@
             "Failed"
           ]
         }
+      },
+      "Initialize_Cached_Source_Available": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "CachedSourceAvailable",
+              "type": "boolean",
+              "value": false
+            }
+          ]
+        },
+        "runAfter": {
+          "Initialize_Batch_Write_Failed": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Initialize_Expected_Cached_Rows": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "ExpectedCachedRows",
+              "type": "integer",
+              "value": 0
+            }
+          ]
+        },
+        "runAfter": {
+          "Initialize_Cached_Source_Available": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Initialize_Cached_Batch_Offset": {
+        "type": "InitializeVariable",
+        "inputs": {
+          "variables": [
+            {
+              "name": "CachedBatchOffset",
+              "type": "integer",
+              "value": 0
+            }
+          ]
+        },
+        "runAfter": {
+          "Initialize_Expected_Cached_Rows": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Process_Cached_Tokens": {
+        "type": "Scope",
+        "description": "Query and stage cached metrics independently of the gateway chunk loop.",
+        "actions": {
+          "If_Cached_Source_Configured": {
+            "type": "If",
+            "expression": "@not(empty(appsetting('CACHED_METRICS_APPINSIGHTS_RESOURCE_ID')))",
+            "actions": {
+              "Submit_Cached_Query": {
+                "type": "Http",
+                "inputs": {
+                  "uri": "https://api.loganalytics.io/v1/workspaces/@{appsetting('CACHED_METRICS_WORKSPACE_ID')}/query",
+                  "method": "POST",
+                  "headers": {
+                    "Content-Type": "application/json",
+                    "Prefer": "wait=180"
+                  },
+                  "body": {
+                    "query": "let reportEnd = datetime_add('hour', @{int(appsetting('REPORT_END_HOUR'))}, startofday(now() - 1d)); let reportStart = datetime_add('hour', -24, reportEnd); AppMetrics | where TimeGenerated >= reportStart and TimeGenerated < reportEnd | where _ResourceId =~ '@{appsetting('CACHED_METRICS_APPINSIGHTS_RESOURCE_ID')}' | where Name == 'Prompt Cached Tokens' | extend SubscriptionId = tostring(Properties['Subscription ID']), Deployment = tostring(Properties['Deployment']), Backend = tostring(Properties['Backend']) | summarize CachedTokens = sum(Sum) by SubscriptionId, Deployment, Backend | project SubscriptionId, Deployment, Backend, CachedTokens"
+                  },
+                  "authentication": {
+                    "type": "ManagedServiceIdentity",
+                    "identity": "{{USER_MANAGED_IDENTITY_ID}}",
+                    "audience": "https://api.loganalytics.io"
+                  }
+                },
+                "operationOptions": "DisableAsyncPattern",
+                "runAfter": {}
+              },
+              "Check_Cached_Sync_Or_Async": {
+                "type": "If",
+                "description": "If 200, daily summary query completed synchronously. If 202, poll for results.",
+                "expression": {
+                  "and": [
+                    {
+                      "equals": [
+                        "@outputs('Submit_Cached_Query')['statusCode']",
+                        200
+                      ]
+                    }
+                  ]
+                },
+                "actions": {
+                  "Set_Cached_Sync_Results": {
+                    "type": "Compose",
+                    "inputs": "@body('Submit_Cached_Query')"
+                  }
+                },
+                "else": {
+                  "actions": {
+                    "Get_Cached_Poll_Location": {
+                      "type": "Compose",
+                      "inputs": "@outputs('Submit_Cached_Query')['headers']?['location']",
+                      "runAfter": {}
+                    },
+                    "Wait_Before_Cached_Poll": {
+                      "type": "Wait",
+                      "inputs": {
+                        "interval": {
+                          "count": 10,
+                          "unit": "Second"
+                        }
+                      },
+                      "runAfter": {
+                        "Get_Cached_Poll_Location": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Poll_Cached_Results": {
+                      "type": "Until",
+                      "expression": "@not(equals(outputs('Check_Cached_Status')['statusCode'], 202))",
+                      "limit": {
+                        "count": 60,
+                        "timeout": "PT10M"
+                      },
+                      "actions": {
+                        "Check_Cached_Status": {
+                          "type": "Http",
+                          "inputs": {
+                            "uri": "@outputs('Get_Cached_Poll_Location')",
+                            "method": "GET",
+                            "authentication": {
+                              "type": "ManagedServiceIdentity",
+                              "identity": "{{USER_MANAGED_IDENTITY_ID}}",
+                              "audience": "https://api.loganalytics.io"
+                            }
+                          },
+                          "runAfter": {},
+                          "operationOptions": "DisableAsyncPattern"
+                        },
+                        "Delay_Cached_Poll": {
+                          "type": "Wait",
+                          "inputs": {
+                            "interval": {
+                              "count": 5,
+                              "unit": "Second"
+                            }
+                          },
+                          "runAfter": {
+                            "Check_Cached_Status": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Wait_Before_Cached_Poll": [
+                          "Succeeded"
+                        ]
+                      },
+                      "operationOptions": "FailWhenLimitsReached"
+                    },
+                    "Set_Cached_Async_Results": {
+                      "type": "Compose",
+                      "inputs": "@body('Check_Cached_Status')",
+                      "runAfter": {
+                        "Poll_Cached_Results": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "runAfter": {
+                  "Submit_Cached_Query": [
+                    "Succeeded"
+                  ]
+                }
+              },
+              "Get_Cached_Results": {
+                "type": "Compose",
+                "inputs": "@if(equals(outputs('Submit_Cached_Query')['statusCode'], 200), outputs('Set_Cached_Sync_Results'), outputs('Set_Cached_Async_Results'))",
+                "runAfter": {
+                  "Check_Cached_Sync_Or_Async": [
+                    "Succeeded"
+                  ]
+                }
+              },
+              "Check_Cached_Query_Complete": {
+                "type": "If",
+                "description": "Treat partial or malformed Log Analytics responses as unavailable.",
+                "expression": "@and(equals(outputs('Get_Cached_Results')?['error'], null), greater(length(coalesce(outputs('Get_Cached_Results')?['tables'], json('[]'))), 0))",
+                "actions": {
+                  "Transform_Cached_To_Objects": {
+                    "type": "Select",
+                    "inputs": {
+                      "from": "@coalesce(outputs('Get_Cached_Results')?['tables']?[0]?['rows'], json('[]'))",
+                      "select": {
+                        "SubscriptionId": "@item()[0]",
+                        "Deployment": "@item()[1]",
+                        "Backend": "@item()[2]",
+                        "CachedTokens": "@item()[3]"
+                      }
+                    },
+                    "runAfter": {}
+                  },
+                  "Set_Expected_Cached_Rows": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "ExpectedCachedRows",
+                      "value": "@length(body('Transform_Cached_To_Objects'))"
+                    },
+                    "runAfter": {
+                      "Transform_Cached_To_Objects": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Write_Cached_If_Has_Rows": {
+                    "type": "If",
+                    "expression": "@greater(variables('ExpectedCachedRows'), 0)",
+                    "actions": {
+                      "Post_Cached_Batches": {
+                        "type": "Until",
+                        "expression": "@greaterOrEquals(variables('CachedBatchOffset'), variables('ExpectedCachedRows'))",
+                        "limit": {
+                          "count": 100,
+                          "timeout": "PT15M"
+                        },
+                        "operationOptions": "FailWhenLimitsReached",
+                        "actions": {
+                          "Enrich_Cached_Batch": {
+                            "type": "Select",
+                            "inputs": {
+                              "from": "@take(skip(body('Transform_Cached_To_Objects'), variables('CachedBatchOffset')), 500)",
+                              "select": {
+                                "TimeGenerated": "@{utcNow()}",
+                                "ReportDate": "@{variables('ReportDate')}",
+                                "WorkflowRunId": "@{variables('WorkflowRunId')}",
+                                "BatchId": "@variables('CachedBatchOffset')",
+                                "SubscriptionId": "@item()['SubscriptionId']",
+                                "Deployment": "@item()['Deployment']",
+                                "Backend": "@item()['Backend']",
+                                "CachedTokens": "@item()['CachedTokens']"
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Post_Cached_Batch": {
+                            "type": "Http",
+                            "inputs": {
+                              "uri": "{{DCE_ENDPOINT}}/dataCollectionRules/{{DCR_IMMUTABLE_ID}}/streams/Custom-CachedTokenChunksStream?api-version=2023-01-01",
+                              "method": "POST",
+                              "headers": {
+                                "Content-Type": "application/json"
+                              },
+                              "body": "@body('Enrich_Cached_Batch')",
+                              "authentication": {
+                                "type": "ManagedServiceIdentity",
+                                "identity": "{{USER_MANAGED_IDENTITY_ID}}",
+                                "audience": "https://monitor.azure.com"
+                              }
+                            },
+                            "runAfter": {
+                              "Enrich_Cached_Batch": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Advance_Cached_Offset": {
+                            "type": "IncrementVariable",
+                            "inputs": {
+                              "name": "CachedBatchOffset",
+                              "value": 500
+                            },
+                            "runAfter": {
+                              "Post_Cached_Batch": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "runAfter": {}
+                      }
+                    },
+                    "else": {
+                      "actions": {}
+                    },
+                    "runAfter": {
+                      "Set_Expected_Cached_Rows": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Set_Cached_Source_Available": {
+                    "type": "SetVariable",
+                    "inputs": {
+                      "name": "CachedSourceAvailable",
+                      "value": true
+                    },
+                    "runAfter": {
+                      "Write_Cached_If_Has_Rows": [
+                        "Succeeded"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "actions": {
+                    "Log_Partial_Cached_Result": {
+                      "type": "Http",
+                      "inputs": {
+                        "uri": "{{DCE_ENDPOINT}}/dataCollectionRules/{{DCR_IMMUTABLE_ID}}/streams/Custom-WorkflowFailuresStream?api-version=2023-01-01",
+                        "method": "POST",
+                        "headers": {
+                          "Content-Type": "application/json"
+                        },
+                        "body": [
+                          {
+                            "TimeGenerated": "@{utcNow()}",
+                            "WorkflowName": "@{workflow().name}",
+                            "WorkflowRunId": "@{workflow().run.id}",
+                            "FailureType": "QueryFailure",
+                            "ActionName": "Process_Cached_Tokens",
+                            "ErrorCode": "CachedQueryPartialOrInvalid",
+                            "ErrorMessage": "Cached-token query returned a partial or invalid result; cached usage is unavailable.",
+                            "Severity": "Warning",
+                            "BlobPath": ""
+                          }
+                        ],
+                        "authentication": {
+                          "type": "ManagedServiceIdentity",
+                          "identity": "{{USER_MANAGED_IDENTITY_ID}}",
+                          "audience": "https://monitor.azure.com"
+                        }
+                      },
+                      "runAfter": {}
+                    }
+                  }
+                },
+                "runAfter": {
+                  "Get_Cached_Results": [
+                    "Succeeded"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "actions": {}
+            },
+            "runAfter": {}
+          }
+        },
+        "runAfter": {
+          "Initialize_Cached_Batch_Offset": [
+            "Succeeded"
+          ]
+        }
+      },
+      "Reset_Failed_Cached_Expected": {
+        "type": "SetVariable",
+        "inputs": {
+          "name": "ExpectedCachedRows",
+          "value": 0
+        },
+        "runAfter": {
+          "Process_Cached_Tokens": [
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      },
+      "Handle_Cached_Query_Failure": {
+        "type": "Http",
+        "inputs": {
+          "uri": "{{DCE_ENDPOINT}}/dataCollectionRules/{{DCR_IMMUTABLE_ID}}/streams/Custom-WorkflowFailuresStream?api-version=2023-01-01",
+          "method": "POST",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": [
+            {
+              "TimeGenerated": "@{utcNow()}",
+              "WorkflowName": "@{workflow().name}",
+              "WorkflowRunId": "@{workflow().run.id}",
+              "FailureType": "QueryFailure",
+              "ActionName": "Process_Cached_Tokens",
+              "ErrorCode": "CachedQueryFailure",
+              "ErrorMessage": "Cached-token query or staging failed; report will contain unavailable cached usage.",
+              "Severity": "Warning",
+              "BlobPath": ""
+            }
+          ],
+          "authentication": {
+            "type": "ManagedServiceIdentity",
+            "identity": "{{USER_MANAGED_IDENTITY_ID}}",
+            "audience": "https://monitor.azure.com"
+          }
+        },
+        "runAfter": {
+          "Process_Cached_Tokens": [
+            "Failed",
+            "TimedOut"
+          ]
+        }
+      },
+      "Check_Cached_Ingestion": {
+        "type": "If",
+        "expression": "@less(coalesce(body('Check_Ingestion_Count')?['tables']?[0]?['rows']?[0]?[1], 0), variables('ExpectedCachedRows'))",
+        "actions": {
+          "Set_Cached_Ingestion_Incomplete": {
+            "type": "SetVariable",
+            "inputs": {
+              "name": "CachedSourceAvailable",
+              "value": false
+            },
+            "runAfter": {}
+          }
+        },
+        "else": {
+          "actions": {}
+        },
+        "runAfter": {
+          "Poll_For_Ingestion": [
+            "Succeeded",
+            "TimedOut"
+          ]
+        }
       }
     }
   },
   "kind": "Stateful"
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
