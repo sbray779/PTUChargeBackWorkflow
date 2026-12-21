@@ -1,6 +1,6 @@
 # Cached-token merge: validation spike
 
-Status: **Phase 0 only; implementation and policy default not approved.**
+Status: **Option B selected; streaming support and live validation remain open.**
 The reference repository was inspected at commit
 [`9d4d698`](https://github.com/sbray779/APIM-APP-INSIGHTS-TOKEN-METRICS/tree/9d4d698b61c5ba3db1bbdb3dfb453bf520e3ca28):
 its [README](https://github.com/sbray779/APIM-APP-INSIGHTS-TOKEN-METRICS/blob/9d4d698b61c5ba3db1bbdb3dfb453bf520e3ca28/README.md),
@@ -83,8 +83,9 @@ for immediate SSE delivery. Do not claim streaming support or deploy this
 option until non-streaming and streaming tests verify counts, once-only
 emission, unchanged client payload, and time to first token.
 
-**No default is selected.** Option B is a candidate, not an established
-replacement for the LLM policy.
+Option B was selected for implementation. It is not yet an established
+replacement for the LLM policy on streaming routes: the example currently
+emits for JSON responses only and explicitly skips SSE.
 
 ### Turning off metrics-store dimensions
 
@@ -179,5 +180,5 @@ Do not treat aggregate matches as proof that every request or backend matches.
 - [ ] Validate actual backend selection and APIM subscription ID equality.
 - [ ] Resolve duplicate-grain attribution and missing/unmatched semantics.
 - [ ] Test Option B streaming and metrics-store-dimension behavior if considered.
-- [ ] Obtain approval for the policy default, any time-window change, and any
-      existing-column removal before implementation.
+- [x] Obtain approval for the policy default (Option B).
+- [ ] Obtain approval before any time-window change or existing-column removal.
