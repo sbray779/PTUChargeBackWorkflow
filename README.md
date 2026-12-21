@@ -10,6 +10,79 @@ It is assumed that there is an existing APIM instance being used as an AI Gatewa
 
 By default, the workflow is triggered every 24 hours.
 
+
+## Cached-token report (preview)
+
+**Not production-ready:** Option B currently omits streaming responses. Live
+subscription/backend matching, App Insights access, attribution, and end-to-end
+ingestion have not been verified. See [design findings](docs/cached-token-design.md)
+and [policy setup](apim-policy/README.md).
+
+```mermaid
+flowchart LR
+  APIM[APIM gateway] --> Logs[Gateway and LLM logs]
+  APIM --> Metrics[App Insights AppMetrics]
+  Logs --> Chunks[ChargeBackChunks_CL]
+  Inventory[CognitiveServicesInventory_CL] --> Chunks
+  Metrics --> Cached[CachedTokenChunks_CL]
+  Chunks --> Join[Daily KQL join]
+  Cached --> Join
+  Join --> CSV[CSV report]
+  CSV --> Parquet[Parquet report]
+```
+
+Set `appInsightsResourceId` to the Application Insights resource ID;
+`appInsightsWorkspaceResourceId` optionally selects its workspace, defaulting
+to the source workspace. Leave `appInsightsResourceId` empty to disable cached
+metrics. The deploy script uses the existing Bicep parameter file and stages
+workflow files with the existing placeholders. Do not commit populated IDs.
+
+| Identity scope | Role | Purpose |
+|---|---|---|
+| Source Log Analytics workspace | Log Analytics Reader | Gateway and inventory query |
+| App Insights backing workspace | Log Analytics Reader | Read AppMetrics |
+| Chargeback workspace | Log Analytics Reader | Read staged report rows |
+| Chargeback DCR | Monitoring Metrics Publisher | Ingest staging rows |
+
+`CachedTokenChunks_CL` stores one aggregated metric row per subscription,
+deployment, backend and workflow run. The report sums `AppMetrics.Sum`, then
+joins on APIM subscription ID, deployment name and normalized backend host.
+The APIM policy must provide the **actual serving backend host**, including
+pool/retry cases. `ResourceID` identifies the Foundry account; `SubscriptionId`
+is its Azure subscription and differs from `ApimSubscriptionId`.
+
+The CSV and Parquet columns are, in order: ReportDate, ApimSubscriptionId,
+ProductId, Luma, Workspace, DeploymentName, ModelName, AccountName, ResourceID,
+SubscriptionId, SkuName, SkuCapacity, BackendHost, PromptTokens, CachedTokens,
+NonCachedPromptTokens, CompletionTokens, TotalTokens, Calls,
+CachedSourceMatched, FirstSeen, LastSeen, BackendId, Endpoint, Regions,
+CallerIpAddresses, CachedSourceStatus. `NonCachedPromptTokens` is floored at
+zero. Missing/unavailable values are null, not zero. `CachedSourceStatus` can
+be Matched, NoMetric, Unavailable, Ambiguous, AmbiguousMetric or UnmatchedMetric.
+When several gateway rows share a metric key the report does not allocate or
+duplicate the cached total: it marks the gateway rows Ambiguous and emits a
+separate AmbiguousMetric row. UnmatchedMetric rows likewise carry metric-only
+usage. A successful query with missing or dropped metrics is not proof of zero.
+
+The new metric request uses `Prefer: wait=180`, a bounded query timeout, not
+`wait=0`: [Microsoft documents `wait` as a timeout](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/prefer-options),
+not an asynchronous switch. A failed, partial or incomplete cached source
+leaves the gateway report available with null cached values. The workflow retains
+the existing window expressions; a run crossing UTC midnight can calculate
+different windows because the queries independently evaluate `now()`.
+
+**Workspace transforms:** automatic `enableCachedTokenDcr` provisioning is not
+implemented. A workspace has only one workspace transformation DCR. A filter
+such as `source | where Name in ('Prompt Cached Tokens')` affects AppMetrics
+from every application sharing that workspace, filters Log Analytics only (not
+metrics-store cardinality), and can incur processing charges when over 50% is
+filtered. Never replace an existing DCR without preserving its flows. See the
+design findings for cardinality limits and dimension-setting caveats.
+
+The query snippets and diagrams later in this README describe the older
+gateway-only implementation; the workflow JSON is authoritative for the
+current query. Reconcile results using [sample queries](docs/cached-token-reconciliation.md).
+
 ## Overview
 
 The solution uses **Bicep templates** and **PowerShell** to deploy a complete infrastructure including:
@@ -495,6 +568,8 @@ The `Transform_Chunk_To_Objects` action maps the columnar result to named fields
 | 17 | LastSeen | Latest request timestamp |
 | 18 | Regions | Semicolon-delimited list of Azure regions (max 8) |
 | 19 | CallerIpAddresses | Semicolon-delimited list of caller IPs (max 8) |
+| 20 | ApimSubscriptionId | APIM subscription ID |
+| 21 | BackendHost | Lowercase host parsed from BackendUrl |
 
 > **Important:** If you modify the `project` clause in the KQL query, you must also update the positional indexes in `Transform_Chunk_To_Objects` in `workflow.json` to match.
 

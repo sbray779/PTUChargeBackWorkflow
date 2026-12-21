@@ -17,12 +17,16 @@ and [report workflow](https://github.com/sbray779/APIM-APP-INSIGHTS-TOKEN-METRIC
 | Field mapping | In workspace-based logs the corresponding [AppMetrics schema](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/appmetrics) uses `Name`, `Sum`, `ItemCount`, `Properties`, and `TimeGenerated`, rather than the Application Insights API's `name`, `valueSum`, `valueCount`, `customDimensions`, and `timestamp`. Use `sum(Sum)` for cached token values; counting metric records is not a token total. Confirm the dimensions' actual location and aggregation in the target workspace. |
 | Join keys | The reference policy uses the built-in `Subscription ID` dimension, `context.Request.MatchedParameters["deployment-id"]`, and an explicit `backendHost` variable. The reference workflow reads those exact dimension names. The gateway schema does not document the precise `ApimSubscriptionId` representation, and no target metric data was accessible, so equality of subscription IDs and hosts is **not yet confirmed**. APIM subscription IDs are not Azure subscription IDs. |
 
-The local, uncommitted workflow already extracts `CachedTokens` from the
-`X-Cached-Tokens` response header. That is a separate, configuration-dependent
-source; this spike does not establish that the header is present or accurate,
-and does not replace or commit the existing local changes. The local .NET
-function is column-aware, including a `CachedTokens` field and positional
-Parquet writes, so a report schema change will require coordinated updates.
+The pre-existing local, uncommitted workflow also extracts `CachedTokens` from
+the `X-Cached-Tokens` response header. That is a separate, configuration-dependent
+source; this work does not establish that the header is present or accurate.
+The daily report uses the App Insights metric, not that header. The workflow
+and column-aware Parquet schema must be deployed together.
+
+The new metric query uses `Prefer: wait=180` instead of the requested `wait=0`:
+Microsoft documents [`wait` as a server query timeout](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/prefer-options),
+with a timeout returning a 504, not as a switch for asynchronous execution.
+The prior chunk and daily query behavior is unchanged.
 
 ## Cardinality and policy options
 

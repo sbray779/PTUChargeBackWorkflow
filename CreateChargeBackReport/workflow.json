@@ -931,7 +931,7 @@
           "variables": [
             {
               "name": "CachedSourceAvailable",
-              "type": "boolean",
+              "type": "Boolean",
               "value": false
             }
           ]
@@ -948,7 +948,7 @@
           "variables": [
             {
               "name": "ExpectedCachedRows",
-              "type": "integer",
+              "type": "Integer",
               "value": 0
             }
           ]
@@ -965,7 +965,7 @@
           "variables": [
             {
               "name": "CachedBatchOffset",
-              "type": "integer",
+              "type": "Integer",
               "value": 0
             }
           ]
