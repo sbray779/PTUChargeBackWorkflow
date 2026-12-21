@@ -23,6 +23,18 @@ logs before using the data for chargeback.
 * `cached-tokens-llm-policy.xml` is the reference-style Option A. Its
   `llm-emit-token-metric` policy may emit multiple token metric names; streaming
   counts depend on provider support and receipt of the final usage payload.
+* `cached-tokens-hybrid-streaming.xml` is an **optional, unvalidated** fallback:
+  it uses Option B for non-streaming JSON requests and the built-in LLM policy
+  for requests whose JSON body has `"stream": true`. The built-in policy can
+  capture supported final streaming usage without reading the SSE response in
+  an outbound policy, but emits additional metric names and loses Option B's
+  single-metric cardinality advantage for streaming traffic. Some providers
+  require `stream_options.include_usage=true`; interrupted streams, model or
+  API differences, and missing usage can still lose counts. The routing policy
+  must establish the actual `backendHost` **before the inbound LLM policy**;
+  that is not established by this example and may be impossible for pools or
+  retries. Do not use the fallback for such routes until verified. Validate
+  once-only emission and metric dimensions end-to-end before enabling it.
 
 Do not install both examples for the same traffic and metric source without
 isolating their results: the report would otherwise count cached tokens twice.

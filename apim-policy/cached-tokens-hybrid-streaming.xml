@@ -1,0 +1,54 @@
+<policies>
+  <inbound>
+    <base />
+    <!-- Routing must already have set backendHost to the actual serving host. -->
+    <set-variable name="cachedReportStreaming" value="@{
+        try {
+            var request = context.Request.Body.As&lt;JObject&gt;(preserveContent: true);
+            return request.Value&lt;bool?&gt;(&quot;stream&quot;) == true;
+        } catch {
+            return false;
+        }
+    }" />
+    <choose>
+      <when condition="@((bool)context.Variables[&quot;cachedReportStreaming&quot;] &amp;&amp; context.Variables.ContainsKey(&quot;backendHost&quot;) &amp;&amp; context.Request.MatchedParameters.ContainsKey(&quot;deployment-id&quot;))">
+        <llm-emit-token-metric namespace="llm-cached-token-streaming">
+          <dimension name="Subscription ID" />
+          <dimension name="Deployment" value="@(context.Request.MatchedParameters[&quot;deployment-id&quot;])" />
+          <dimension name="Backend" value="@((string)context.Variables[&quot;backendHost&quot;])" />
+        </llm-emit-token-metric>
+      </when>
+    </choose>
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+    <choose>
+      <when condition="@(!(bool)context.Variables[&quot;cachedReportStreaming&quot;] &amp;&amp; context.Response.Headers.GetValueOrDefault(&quot;Content-Type&quot;, &quot;&quot;).StartsWith(&quot;application/json&quot;, StringComparison.OrdinalIgnoreCase) &amp;&amp; context.Variables.ContainsKey(&quot;backendHost&quot;) &amp;&amp; context.Request.MatchedParameters.ContainsKey(&quot;deployment-id&quot;))">
+        <set-variable name="cachedTokenCount" value="@{
+            try {
+                var response = context.Response.Body.As&lt;JObject&gt;(preserveContent: true);
+                var cached = response.SelectToken(&quot;usage.prompt_tokens_details.cached_tokens&quot;);
+                return cached == null || cached.Type == JTokenType.Null ? -1.0 : (double)cached;
+            } catch {
+                return -1.0;
+            }
+        }" />
+        <choose>
+          <when condition="@((double)context.Variables[&quot;cachedTokenCount&quot;] &gt;= 0)">
+            <emit-metric name="Prompt Cached Tokens" namespace="llm-cached-token-metrics" value="@((double)context.Variables[&quot;cachedTokenCount&quot;])">
+              <dimension name="Subscription ID" />
+              <dimension name="Deployment" value="@(context.Request.MatchedParameters[&quot;deployment-id&quot;])" />
+              <dimension name="Backend" value="@((string)context.Variables[&quot;backendHost&quot;])" />
+            </emit-metric>
+          </when>
+        </choose>
+      </when>
+    </choose>
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
