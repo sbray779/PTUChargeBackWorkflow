@@ -137,7 +137,23 @@ if ($rgExists -eq "true") {
     Write-Host "✓ Resource Group created: $ResourceGroupName" -ForegroundColor Green
 }
 
-Write-Host "`nStep 2: Deploying infrastructure using Bicep..." -ForegroundColor Cyan
+Write-Host "`nStep 2: Cleaning up orphaned role assignments..." -ForegroundColor Cyan
+Write-Host "  Removing any role assignments whose principal no longer exists (prevents RoleAssignmentUpdateNotPermitted)" -ForegroundColor Gray
+$orphaned = az role assignment list --resource-group $ResourceGroupName --query "[?principalName==''].id" -o tsv 2>$null
+if ($orphaned) {
+    foreach ($id in $orphaned -split "`n") {
+        $id = $id.Trim()
+        if ($id) {
+            az role assignment delete --ids $id --output none 2>$null
+            Write-Host "  Deleted orphaned assignment: $id" -ForegroundColor Yellow
+        }
+    }
+    Write-Host "✓ Orphaned role assignments cleaned up" -ForegroundColor Green
+} else {
+    Write-Host "  No orphaned role assignments found" -ForegroundColor Gray
+}
+
+Write-Host "`nStep 3: Deploying infrastructure using Bicep..." -ForegroundColor Cyan
 Write-Host "  This will create: App Service Plan, Logic App (with managed identity), Storage, Log Analytics, DCR/DCE, RBAC" -ForegroundColor Gray
 
 $deploymentName = "chargebackInfra-$(Get-Date -Format 'yyyyMMddHHmmss')"
@@ -194,8 +210,8 @@ Write-Host "  Logic App Storage: $logicAppStorageAccountName" -ForegroundColor G
 Write-Host "  Report Storage: $reportStorageAccountName" -ForegroundColor Gray
 Write-Host "  DCE Endpoint: $dceEndpoint" -ForegroundColor Gray
 Write-Host "  DCR Immutable ID: $dcrImmutableId" -ForegroundColor Gray
-  Write-Host "  Zip Function App: $zipFunctionAppName" -ForegroundColor Gray
-Write-Host "`nStep 3: Creating API Connections..." -ForegroundColor Cyan
+Write-Host "  Zip Function App: $zipFunctionAppName" -ForegroundColor Gray
+Write-Host "`nStep 4: Creating API Connections..." -ForegroundColor Cyan
 
 # Get tenant ID for access policies
 $tenantId = (az account show --query tenantId --output tsv)
@@ -336,7 +352,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "✓ Azure Blob connection created" -ForegroundColor Green
 
-Write-Host "`nStep 4: Retrieving connection runtime URLs..." -ForegroundColor Cyan
+Write-Host "`nStep 5: Retrieving connection runtime URLs..." -ForegroundColor Cyan
 
 # Get Azure Monitor Logs connection runtime URL
 $azureMonitorLogsConnection = az rest --method GET `
@@ -366,7 +382,7 @@ Write-Host "  Azure Blob URL: $azureBlobRuntimeUrl" -ForegroundColor Gray
 
 Write-Host "✓ Connection runtime URLs retrieved" -ForegroundColor Green
 
-Write-Host "`nStep 5: Assigning RBAC roles..." -ForegroundColor Cyan
+Write-Host "`nStep 6: Assigning RBAC roles..." -ForegroundColor Cyan
 
 # Website Contributor on the Logic App itself for dynamic schema retrieval
 Write-Host "  Assigning Website Contributor on Logic App..." -ForegroundColor Gray
@@ -400,7 +416,7 @@ Write-Host "✓ RBAC roles assigned" -ForegroundColor Green
 Write-Host "  Waiting 30 seconds for RBAC permissions to propagate..." -ForegroundColor Gray
 Start-Sleep -Seconds 30
 
-Write-Host "`nStep 6: Building and deploying CsvToParquet Function App..." -ForegroundColor Cyan
+Write-Host "`nStep 7: Building and deploying CsvToParquet Function App..." -ForegroundColor Cyan
 
 # Build the .NET 10 isolated function (use the validated dotnet path from startup check)
 Write-Host "  Building ZipCsvFunction..." -ForegroundColor Gray
@@ -430,8 +446,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Host "✓ CsvToParquet Function deployed (blob trigger for CSV to Parquet conversion)" -ForegroundColor Green
 
-Write-Host "`nStep 7: Deploying workflow to Logic App..." -ForegroundColor Cyan
-Set-Location $PSScriptRoot
+Write-Host "`nStep 8: Staging workflow and connections for deployment..." -ForegroundColor Cyan
 
 # Check if Azure Functions Core Tools is installed
 $funcVersion = func --version 2>&1
@@ -493,7 +508,7 @@ try {
         }
     } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $tempDeployDir "local.settings.json") -Encoding UTF8
 
-    # Publish from the staged copy
+    Write-Host "`nStep 9: Deploying workflow to Logic App..." -ForegroundColor Cyan
     Set-Location $tempDeployDir
     Write-Host "  Publishing to Logic App: $LogicAppName..." -ForegroundColor Gray
     $publishOutput = func azure functionapp publish $LogicAppName 2>&1
@@ -511,7 +526,7 @@ try {
 }
 if (-not $deploySucceeded) { exit 1 }
 
-Write-Host "`nStep 8: Restarting Logic App to apply permissions..." -ForegroundColor Cyan
+Write-Host "`nStep 10: Restarting Logic App to apply permissions..." -ForegroundColor Cyan
 Write-Host "  This ensures all RBAC permissions and identity tokens are refreshed" -ForegroundColor Gray
 az logicapp restart --name $LogicAppName --resource-group $ResourceGroupName --output none
 Write-Host "✓ Logic App restarted" -ForegroundColor Green

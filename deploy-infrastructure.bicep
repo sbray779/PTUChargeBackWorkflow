@@ -303,7 +303,8 @@ resource chargeBackChunksTable 'Microsoft.OperationalInsights/workspaces/tables@
 }
 
 // Wait for custom table schemas to propagate before creating the DCR.
-// Azure sometimes reports tables as created before they are queryable by DCR validation.
+// Azure reports tables as created before they are queryable by DCR validation,
+// causing InvalidOutputTable errors if the DCR is created immediately.
 resource waitForCustomTables 'Microsoft.Resources/deploymentScripts@2023-08-01' = {
   name: 'wait-tables-${uniqueSuffix}'
   location: location
@@ -317,7 +318,7 @@ resource waitForCustomTables 'Microsoft.Resources/deploymentScripts@2023-08-01' 
   }
   properties: {
     azPowerShellVersion: '11.0'
-    scriptContent: 'Start-Sleep -Seconds 60'
+    scriptContent: 'Start-Sleep -Seconds 90'
     retentionInterval: 'PT1H'
     cleanupPreference: 'OnSuccess'
   }
