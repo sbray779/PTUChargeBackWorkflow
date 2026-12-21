@@ -277,6 +277,8 @@ resource chargeBackChunksTable 'Microsoft.OperationalInsights/workspaces/tables@
         { name: 'ReportDate', type: 'string' }
         { name: 'WorkflowRunId', type: 'string' }
         { name: 'ChunkId', type: 'real' }
+        { name: 'ApimSubscriptionId', type: 'string' }
+        { name: 'BackendHost', type: 'string' }
         { name: 'ProductId', type: 'string' }
         { name: 'Luma', type: 'string' }
         { name: 'Workspace', type: 'string' }
@@ -297,6 +299,26 @@ resource chargeBackChunksTable 'Microsoft.OperationalInsights/workspaces/tables@
         { name: 'LastSeen', type: 'datetime' }
         { name: 'Regions', type: 'string' }
         { name: 'CallerIpAddresses', type: 'string' }
+      ]
+    }
+  }
+}
+
+resource cachedTokenChunksTable 'Microsoft.OperationalInsights/workspaces/tables@2022-10-01' = {
+  name: 'CachedTokenChunks_CL'
+  parent: errorWorkspace
+  properties: {
+    schema: {
+      name: 'CachedTokenChunks_CL'
+      columns: [
+        { name: 'TimeGenerated', type: 'datetime' }
+        { name: 'ReportDate', type: 'string' }
+        { name: 'WorkflowRunId', type: 'string' }
+        { name: 'BatchId', type: 'real' }
+        { name: 'SubscriptionId', type: 'string' }
+        { name: 'Deployment', type: 'string' }
+        { name: 'Backend', type: 'string' }
+        { name: 'CachedTokens', type: 'real' }
       ]
     }
   }
@@ -325,6 +347,7 @@ resource waitForCustomTables 'Microsoft.Resources/deploymentScripts@2023-08-01' 
   dependsOn: [
     customTable
     chargeBackChunksTable
+    cachedTokenChunksTable
   ]
 }
 
@@ -367,6 +390,8 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
           { name: 'ReportDate', type: 'string' }
           { name: 'WorkflowRunId', type: 'string' }
           { name: 'ChunkId', type: 'real' }
+          { name: 'ApimSubscriptionId', type: 'string' }
+          { name: 'BackendHost', type: 'string' }
           { name: 'ProductId', type: 'string' }
           { name: 'Luma', type: 'string' }
           { name: 'Workspace', type: 'string' }
@@ -387,6 +412,18 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
           { name: 'LastSeen', type: 'datetime' }
           { name: 'Regions', type: 'string' }
           { name: 'CallerIpAddresses', type: 'string' }
+        ]
+      }
+      'Custom-CachedTokenChunksStream': {
+        columns: [
+          { name: 'TimeGenerated', type: 'datetime' }
+          { name: 'ReportDate', type: 'string' }
+          { name: 'WorkflowRunId', type: 'string' }
+          { name: 'BatchId', type: 'real' }
+          { name: 'SubscriptionId', type: 'string' }
+          { name: 'Deployment', type: 'string' }
+          { name: 'Backend', type: 'string' }
+          { name: 'CachedTokens', type: 'real' }
         ]
       }
     }
@@ -410,6 +447,12 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
         destinations: [ 'errorWorkspace' ]
         transformKql: 'source'
         outputStream: 'Custom-ChargeBackChunks_CL'
+      }
+      {
+        streams: [ 'Custom-CachedTokenChunksStream' ]
+        destinations: [ 'errorWorkspace' ]
+        transformKql: 'source'
+        outputStream: 'Custom-CachedTokenChunks_CL'
       }
     ]
   }
