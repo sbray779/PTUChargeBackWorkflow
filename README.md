@@ -93,11 +93,13 @@ Local contract checks:
 ```powershell
 python -m unittest discover -s tests -p 'test_cached*.py'
 dotnet run --project tests\ParquetContractSmoke\ParquetContractSmoke.csproj
+dotnet run --project tests\KqlContractSmoke\KqlContractSmoke.csproj
 ```
 
 The Parquet smoke test exercises matched and metric-only rows, including null
-numeric and datetime values and the boolean match flag. These checks do not
-replace a live workflow or gateway test.
+numeric and datetime values and the boolean match flag. The KQL check uses
+simulated schemas and substituted expressions. These checks do not replace a
+live workflow or gateway test.
 
 ## Overview
 
