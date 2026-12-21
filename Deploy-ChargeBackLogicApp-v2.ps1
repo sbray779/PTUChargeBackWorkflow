@@ -128,7 +128,7 @@ Write-Host "  Location: $Location" -ForegroundColor Gray
 Write-Host "  Source Workspace: $SourceLogAnalyticsWorkspace" -ForegroundColor Gray
 Write-Host "  Source Workspace RG: $SourceWorkspaceResourceGroup" -ForegroundColor Gray
 Write-Host "  Cached metrics: set appInsightsResourceId and optional appInsightsWorkspaceResourceId in $ParametersFile" -ForegroundColor Gray
-Write-Host "  APIM policies and workspace transformations are not deployed by this script" -ForegroundColor Yellow
+Write-Host "  APIM policies are not deployed and workspace transformations are not linked by this script" -ForegroundColor Yellow
 Write-Host ""
 
 Write-Host "Step 1: Verifying Resource Group..." -ForegroundColor Cyan
@@ -191,6 +191,11 @@ catch {
 if (-not $deploymentOutput) {
     Write-Host "ERROR: Infrastructure deployment returned no output" -ForegroundColor Red
     exit 1
+}
+
+if ($deploymentOutput.properties.outputs.cachedTokenTransformDcrId.value) {
+    Write-Host "  An unlinked AppMetrics transformation DCR was created. Review workspace impact and existing DCRs before linking it." -ForegroundColor Yellow
+    Write-Host "  See docs/cached-token-design.md for workspace transformation safeguards." -ForegroundColor Yellow
 }
 
 # Extract outputs from deployment

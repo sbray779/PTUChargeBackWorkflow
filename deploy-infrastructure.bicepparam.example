@@ -9,3 +9,6 @@ param sourceWorkspaceResourceGroup = '<your-source-workspace-resource-group>'
 param appInsightsResourceId = ''
 // Leave blank when Application Insights uses the source Log Analytics workspace.
 param appInsightsWorkspaceResourceId = ''
+// Creates an unlinked DCR only; review workspace-wide impact before linking.
+param enableCachedTokenDcr = false
+// If enabling, set cachedTokenDcrLocation when the metrics workspace is in a different region.

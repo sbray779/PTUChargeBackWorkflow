@@ -18,6 +18,15 @@ param appInsightsResourceId string = ''
 @description('Resource ID of the Application Insights workspace; empty uses the source workspace.')
 param appInsightsWorkspaceResourceId string = ''
 
+@description('Create an unlinked AppMetrics workspace transformation DCR. Linking is a separate, reviewed operation.')
+param enableCachedTokenDcr bool = false
+
+@description('Unique name for the unlinked workspace transformation DCR.')
+param cachedTokenTransformDcrName string = newGuid()
+
+@description('Region of the App Insights workspace, required when creating its transformation DCR.')
+param cachedTokenDcrLocation string = location
+
 @description('Tags to apply to all deployed resources')
 param tags object = {}
 
@@ -39,6 +48,30 @@ var sourceWorkspaceResourceId = resourceId(sourceWorkspaceResourceGroup, 'Micros
 var cachedMetricsWorkspaceResourceId = empty(appInsightsWorkspaceResourceId) ? sourceWorkspaceResourceId : appInsightsWorkspaceResourceId
 var cachedMetricsWorkspaceParts = split(cachedMetricsWorkspaceResourceId, '/')
 var cachedMetricsWorkspaceIsSeparate = toLower(cachedMetricsWorkspaceResourceId) != toLower(sourceWorkspaceResourceId)
+
+resource cachedTokenTransformDcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = if (enableCachedTokenDcr) {
+  name: cachedTokenTransformDcrName
+  location: cachedTokenDcrLocation
+  kind: 'WorkspaceTransforms'
+  tags: tags
+  properties: {
+    destinations: {
+      logAnalytics: [
+        {
+          name: 'cachedMetricsWorkspace'
+          workspaceResourceId: cachedMetricsWorkspaceResourceId
+        }
+      ]
+    }
+    dataFlows: [
+      {
+        streams: [ 'Microsoft-Table-AppMetrics' ]
+        destinations: [ 'cachedMetricsWorkspace' ]
+        transformKql: 'source | where Name in (\'Prompt Cached Tokens\')'
+      }
+    ]
+  }
+}
 
 // User Assigned Managed Identity
 resource userManagedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -680,6 +713,7 @@ output errorWorkspaceId string = errorWorkspace.properties.customerId
 output sourceWorkspaceName string = sourceLogAnalyticsWorkspace
 output sourceWorkspaceResourceGroup string = sourceWorkspaceResourceGroup
 output sourceWorkspaceId string = sourceWorkspaceRbac.outputs.workspaceCustomerId
+output cachedTokenTransformDcrId string = enableCachedTokenDcr ? cachedTokenTransformDcr!.id : ''
 output zipFunctionAppName string = zipFunctionApp.name
 output appInsightsName string = appInsights.name
 output appInsightsConnectionString string = appInsights.properties.ConnectionString

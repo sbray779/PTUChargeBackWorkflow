@@ -71,8 +71,13 @@ leaves the gateway report available with null cached values. The workflow retain
 the existing window expressions; a run crossing UTC midnight can calculate
 different windows because the queries independently evaluate `now()`.
 
-**Workspace transforms:** automatic `enableCachedTokenDcr` provisioning is not
-implemented. A workspace has only one workspace transformation DCR. A filter
+**Workspace transforms:** `enableCachedTokenDcr` is off by default. When true,
+it creates an **unlinked** DCR and returns `cachedTokenTransformDcrId`; it does
+not modify the workspace or activate filtering. Set `cachedTokenDcrLocation`
+to the metrics workspace region when it differs from the deployment region.
+The default DCR name is a new GUID on each deployment, avoiding accidental
+replacement but creating a new resource on each enabled deployment. A workspace
+has only one workspace transformation DCR. A filter
 such as `source | where Name in ('Prompt Cached Tokens')` affects AppMetrics
 from every application sharing that workspace, filters Log Analytics only (not
 metrics-store cardinality), and can incur processing charges when over 50% is

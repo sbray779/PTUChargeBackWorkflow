@@ -72,6 +72,26 @@ The reference policy supports LLM usage capture, including supported streaming
 cases, but missing final usage or interrupted streams can lose counts; some
 models require `include_usage=true`.
 
+The optional `enableCachedTokenDcr` parameter creates an **unlinked**
+workspace transformation DCR. It is off by default and does not change the
+workspace association or filter anything by itself. If enabled, set
+`cachedTokenDcrLocation` to the metrics workspace's region and inspect the
+`cachedTokenTransformDcrId` deployment output. The generated default DCR name
+is different on each deployment, so turn the option off after creating the
+candidate; do not override the name with an existing DCR name.
+
+Before any association, inventory all AppMetrics producers and agree to the
+data loss and cost implications above. Check the workspace's existing default
+DCR and the AppMetrics table's transformation support using the Azure portal.
+If another workspace DCR exists, do **not** link the candidate: incorporate a
+reviewed AppMetrics flow into the existing DCR while preserving every other
+flow and destination. If none exists, follow Microsoft's
+[workspace transformation procedure](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/tutorial-workspace-transformations-api)
+to prepare the table and explicitly link the candidate. Verify the table's
+incoming rows and existing transformations after the change. Coordinate
+workspace changes with other owners; no concurrency-safe automatic link is
+performed by this repository.
+
 ### Option B: single `emit-metric`
 
 One custom metric could reduce metric-name cardinality if it emits the cached
@@ -90,6 +110,10 @@ emission, unchanged client payload, and time to first token.
 Option B was selected for implementation. It is not yet an established
 replacement for the LLM policy on streaming routes: the example currently
 emits for JSON responses only and explicitly skips SSE.
+An optional hybrid sample uses the built-in LLM policy for streaming requests,
+but it emits additional metrics and requires a verified serving backend before
+the inbound policy runs. It is not the selected single-metric default and
+remains unvalidated against the target gateway.
 
 ### Turning off metrics-store dimensions
 
