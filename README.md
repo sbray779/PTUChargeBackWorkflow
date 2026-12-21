@@ -88,6 +88,17 @@ The query snippets and diagrams later in this README describe the older
 gateway-only implementation; the workflow JSON is authoritative for the
 current query. Reconcile results using [sample queries](docs/cached-token-reconciliation.md).
 
+Local contract checks:
+
+```powershell
+python -m unittest discover -s tests -p 'test_cached*.py'
+dotnet run --project tests\ParquetContractSmoke\ParquetContractSmoke.csproj
+```
+
+The Parquet smoke test exercises matched and metric-only rows, including null
+numeric and datetime values and the boolean match flag. These checks do not
+replace a live workflow or gateway test.
+
 ## Overview
 
 The solution uses **Bicep templates** and **PowerShell** to deploy a complete infrastructure including:
