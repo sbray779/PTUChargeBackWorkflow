@@ -1118,7 +1118,7 @@
               "Check_Cached_Query_Complete": {
                 "type": "If",
                 "description": "Treat partial or malformed Log Analytics responses as unavailable.",
-                "expression": "@and(equals(outputs('Get_Cached_Results')?['error'], null), greater(length(coalesce(outputs('Get_Cached_Results')?['tables'], json('[]'))), 0))",
+                "expression": "@and(equals(outputs('Get_Cached_Results')?['error'], null), greater(length(coalesce(outputs('Get_Cached_Results')?['tables'], json('[]'))), 0), not(equals(outputs('Get_Cached_Results')?['tables']?[0]?['rows'], null)), equals(outputs('Get_Cached_Results')?['tables']?[0]?['columns']?[0]?['name'], 'SubscriptionId'), equals(outputs('Get_Cached_Results')?['tables']?[0]?['columns']?[1]?['name'], 'Deployment'), equals(outputs('Get_Cached_Results')?['tables']?[0]?['columns']?[2]?['name'], 'Backend'), equals(outputs('Get_Cached_Results')?['tables']?[0]?['columns']?[3]?['name'], 'CachedTokens'))",
                 "actions": {
                   "Transform_Cached_To_Objects": {
                     "type": "Select",

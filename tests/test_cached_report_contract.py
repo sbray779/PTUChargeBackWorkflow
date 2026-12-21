@@ -62,6 +62,16 @@ class CachedReportContractTests(unittest.TestCase):
         poll = self.actions["Check_Cached_Ingestion"]
         self.assertEqual(poll["actions"]["Set_Cached_Ingestion_Incomplete"]["inputs"]["value"], False)
 
+    def test_partial_or_malformed_cached_response_is_not_available(self):
+        condition = self.actions["Check_Cached_Query_Complete"]["expression"]
+        self.assertIn("['error'], null", condition)
+        self.assertIn("['rows'], null", condition)
+        for index, name in enumerate(("SubscriptionId", "Deployment", "Backend", "CachedTokens")):
+            self.assertIn(f"['columns']?[{index}]?['name'], '{name}'", condition)
+        branch = self.actions["Check_Cached_Query_Complete"]["else"]["actions"]
+        self.assertIn("Log_Partial_Cached_Result", branch)
+        self.assertNotIn("Set_Cached_Source_Available", branch)
+
 
 if __name__ == "__main__":
     unittest.main()
