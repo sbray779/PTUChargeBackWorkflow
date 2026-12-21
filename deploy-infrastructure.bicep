@@ -12,6 +12,12 @@ param sourceLogAnalyticsWorkspace string
 @description('The resource group containing the source Log Analytics workspace')
 param sourceWorkspaceResourceGroup string
 
+@description('Application Insights resource ID containing cached-token metrics; empty disables the metrics source.')
+param appInsightsResourceId string = ''
+
+@description('Resource ID of the Application Insights workspace; empty uses the source workspace.')
+param appInsightsWorkspaceResourceId string = ''
+
 @description('Tags to apply to all deployed resources')
 param tags object = {}
 
@@ -29,6 +35,10 @@ var zipFunctionAppName = 'func-zipcsv-${uniqueSuffix}'
 var zipFunctionStorageAccountName = 'fnzip${uniqueSuffix}'
 var zipFunctionPlanName = 'asp-zipcsv-${uniqueSuffix}'
 var appInsightsName = 'appi-chargeback-${uniqueSuffix}'
+var sourceWorkspaceResourceId = resourceId(sourceWorkspaceResourceGroup, 'Microsoft.OperationalInsights/workspaces', sourceLogAnalyticsWorkspace)
+var cachedMetricsWorkspaceResourceId = empty(appInsightsWorkspaceResourceId) ? sourceWorkspaceResourceId : appInsightsWorkspaceResourceId
+var cachedMetricsWorkspaceParts = split(cachedMetricsWorkspaceResourceId, '/')
+var cachedMetricsWorkspaceIsSeparate = toLower(cachedMetricsWorkspaceResourceId) != toLower(sourceWorkspaceResourceId)
 
 // User Assigned Managed Identity
 resource userManagedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -214,6 +224,14 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
         {
           name: 'LOG_ANALYTICS_WORKSPACE_ID'
           value: sourceWorkspaceRbac.outputs.workspaceCustomerId
+        }
+        {
+          name: 'CACHED_METRICS_WORKSPACE_ID'
+          value: cachedMetricsWorkspaceIsSeparate ? cachedMetricsWorkspaceRbac!.outputs.workspaceCustomerId : sourceWorkspaceRbac.outputs.workspaceCustomerId
+        }
+        {
+          name: 'CACHED_METRICS_APPINSIGHTS_RESOURCE_ID'
+          value: appInsightsResourceId
         }
         {
           name: 'REPORT_END_HOUR'
@@ -511,6 +529,15 @@ module sourceWorkspaceRbac 'modules/logAnalyticsRbac.bicep' = {
   scope: resourceGroup(sourceWorkspaceResourceGroup)
   params: {
     workspaceName: sourceLogAnalyticsWorkspace
+    principalId: userManagedIdentity.properties.principalId
+  }
+}
+
+module cachedMetricsWorkspaceRbac 'modules/logAnalyticsRbac.bicep' = if (cachedMetricsWorkspaceIsSeparate) {
+  name: 'cachedMetricsWorkspaceRbac'
+  scope: resourceGroup(cachedMetricsWorkspaceParts[2], cachedMetricsWorkspaceParts[4])
+  params: {
+    workspaceName: cachedMetricsWorkspaceParts[8]
     principalId: userManagedIdentity.properties.principalId
   }
 }
