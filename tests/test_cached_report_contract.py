@@ -72,6 +72,13 @@ class CachedReportContractTests(unittest.TestCase):
         self.assertIn("Log_Partial_Cached_Result", branch)
         self.assertNotIn("Set_Cached_Source_Available", branch)
 
+    def test_missing_cached_staging_table_has_an_empty_union_fallback(self):
+        daily = self.actions["Submit_Daily_Query"]["inputs"]["body"]["query"]
+        poll = self.actions["Check_Ingestion_Count"]["inputs"]["body"]["query"]
+        for query in (daily, poll):
+            self.assertIn("union isfuzzy=true (datatable(", query)
+            self.assertIn("CachedTokenChunks_CL | where", query)
+
 
 if __name__ == "__main__":
     unittest.main()

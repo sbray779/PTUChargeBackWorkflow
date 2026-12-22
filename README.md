@@ -68,7 +68,9 @@ The new metric request uses `Prefer: wait=180`, a bounded query timeout, not
 `wait=0`: [Microsoft documents `wait` as a timeout](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/api/prefer-options),
 not an asynchronous switch. A failed, partial or incomplete cached source
 leaves the gateway report available with null cached values. The workflow retains
-the existing window expressions; a run crossing UTC midnight can calculate
+an empty-table fallback if cached staging has not been created, without
+ignoring failures of the primary gateway query. The workflow retains the existing
+window expressions; a run crossing UTC midnight can calculate
 different windows because the queries independently evaluate `now()`.
 
 **Workspace transforms:** `enableCachedTokenDcr` is off by default. When true,
