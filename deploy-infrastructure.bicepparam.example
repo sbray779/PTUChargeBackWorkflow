@@ -4,3 +4,11 @@ param resourceGroupName = '<your-resource-group-name>'
 param location = '<your-azure-region>'
 param sourceLogAnalyticsWorkspace = '<your-log-analytics-workspace-name>'
 param sourceWorkspaceResourceGroup = '<your-source-workspace-resource-group>'
+
+// Optional cached-token source. Leave blank to disable the AppMetrics query.
+param appInsightsResourceId = ''
+// Leave blank when Application Insights uses the source Log Analytics workspace.
+param appInsightsWorkspaceResourceId = ''
+// Creates an unlinked DCR only; review workspace-wide impact before linking.
+param enableCachedTokenDcr = false
+// If enabling, set cachedTokenDcrLocation when the metrics workspace is in a different region.

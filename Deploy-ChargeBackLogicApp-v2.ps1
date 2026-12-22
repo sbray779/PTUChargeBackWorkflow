@@ -10,6 +10,7 @@
     - Log Analytics workspace for error logging
     - Data Collection Rule and Endpoint for error handling
     - All necessary RBAC role assignments
+    - Optional App Insights cached-metric source configured in the Bicep parameters file
 
 .PARAMETER ResourceGroupName
     The name of the resource group where resources will be deployed. If not provided, a random name will be generated.
@@ -126,6 +127,8 @@ Write-Host "  Resource Group: $ResourceGroupName" -ForegroundColor Gray
 Write-Host "  Location: $Location" -ForegroundColor Gray
 Write-Host "  Source Workspace: $SourceLogAnalyticsWorkspace" -ForegroundColor Gray
 Write-Host "  Source Workspace RG: $SourceWorkspaceResourceGroup" -ForegroundColor Gray
+Write-Host "  Cached metrics: set appInsightsResourceId and optional appInsightsWorkspaceResourceId in $ParametersFile" -ForegroundColor Gray
+Write-Host "  APIM policies are not deployed and workspace transformations are not linked by this script" -ForegroundColor Yellow
 Write-Host ""
 
 Write-Host "Step 1: Verifying Resource Group..." -ForegroundColor Cyan
@@ -188,6 +191,11 @@ catch {
 if (-not $deploymentOutput) {
     Write-Host "ERROR: Infrastructure deployment returned no output" -ForegroundColor Red
     exit 1
+}
+
+if ($deploymentOutput.properties.outputs.cachedTokenTransformDcrId.value) {
+    Write-Host "  An unlinked AppMetrics transformation DCR was created. Review workspace impact and existing DCRs before linking it." -ForegroundColor Yellow
+    Write-Host "  See docs/cached-token-design.md for workspace transformation safeguards." -ForegroundColor Yellow
 }
 
 # Extract outputs from deployment

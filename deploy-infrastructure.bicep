@@ -12,6 +12,21 @@ param sourceLogAnalyticsWorkspace string
 @description('The resource group containing the source Log Analytics workspace')
 param sourceWorkspaceResourceGroup string
 
+@description('Application Insights resource ID containing cached-token metrics; empty disables the metrics source.')
+param appInsightsResourceId string = ''
+
+@description('Resource ID of the Application Insights workspace; empty uses the source workspace.')
+param appInsightsWorkspaceResourceId string = ''
+
+@description('Create an unlinked AppMetrics workspace transformation DCR. Linking is a separate, reviewed operation.')
+param enableCachedTokenDcr bool = false
+
+@description('Unique name for the unlinked workspace transformation DCR.')
+param cachedTokenTransformDcrName string = newGuid()
+
+@description('Region of the App Insights workspace, required when creating its transformation DCR.')
+param cachedTokenDcrLocation string = location
+
 @description('Tags to apply to all deployed resources')
 param tags object = {}
 
@@ -29,6 +44,34 @@ var zipFunctionAppName = 'func-zipcsv-${uniqueSuffix}'
 var zipFunctionStorageAccountName = 'fnzip${uniqueSuffix}'
 var zipFunctionPlanName = 'asp-zipcsv-${uniqueSuffix}'
 var appInsightsName = 'appi-chargeback-${uniqueSuffix}'
+var sourceWorkspaceResourceId = resourceId(sourceWorkspaceResourceGroup, 'Microsoft.OperationalInsights/workspaces', sourceLogAnalyticsWorkspace)
+var cachedMetricsWorkspaceResourceId = empty(appInsightsWorkspaceResourceId) ? sourceWorkspaceResourceId : appInsightsWorkspaceResourceId
+var cachedMetricsWorkspaceParts = split(cachedMetricsWorkspaceResourceId, '/')
+var cachedMetricsWorkspaceIsSeparate = toLower(cachedMetricsWorkspaceResourceId) != toLower(sourceWorkspaceResourceId)
+
+resource cachedTokenTransformDcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = if (enableCachedTokenDcr) {
+  name: cachedTokenTransformDcrName
+  location: cachedTokenDcrLocation
+  kind: 'WorkspaceTransforms'
+  tags: tags
+  properties: {
+    destinations: {
+      logAnalytics: [
+        {
+          name: 'cachedMetricsWorkspace'
+          workspaceResourceId: cachedMetricsWorkspaceResourceId
+        }
+      ]
+    }
+    dataFlows: [
+      {
+        streams: [ 'Microsoft-Table-AppMetrics' ]
+        destinations: [ 'cachedMetricsWorkspace' ]
+        transformKql: 'source | where Name in (\'Prompt Cached Tokens\')'
+      }
+    ]
+  }
+}
 
 // User Assigned Managed Identity
 resource userManagedIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -216,6 +259,14 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
           value: sourceWorkspaceRbac.outputs.workspaceCustomerId
         }
         {
+          name: 'CACHED_METRICS_WORKSPACE_ID'
+          value: cachedMetricsWorkspaceIsSeparate ? cachedMetricsWorkspaceRbac!.outputs.workspaceCustomerId : sourceWorkspaceRbac.outputs.workspaceCustomerId
+        }
+        {
+          name: 'CACHED_METRICS_APPINSIGHTS_RESOURCE_ID'
+          value: appInsightsResourceId
+        }
+        {
           name: 'REPORT_END_HOUR'
           value: '21'
         }
@@ -277,6 +328,8 @@ resource chargeBackChunksTable 'Microsoft.OperationalInsights/workspaces/tables@
         { name: 'ReportDate', type: 'string' }
         { name: 'WorkflowRunId', type: 'string' }
         { name: 'ChunkId', type: 'real' }
+        { name: 'ApimSubscriptionId', type: 'string' }
+        { name: 'BackendHost', type: 'string' }
         { name: 'ProductId', type: 'string' }
         { name: 'Luma', type: 'string' }
         { name: 'Workspace', type: 'string' }
@@ -297,6 +350,26 @@ resource chargeBackChunksTable 'Microsoft.OperationalInsights/workspaces/tables@
         { name: 'LastSeen', type: 'datetime' }
         { name: 'Regions', type: 'string' }
         { name: 'CallerIpAddresses', type: 'string' }
+      ]
+    }
+  }
+}
+
+resource cachedTokenChunksTable 'Microsoft.OperationalInsights/workspaces/tables@2022-10-01' = {
+  name: 'CachedTokenChunks_CL'
+  parent: errorWorkspace
+  properties: {
+    schema: {
+      name: 'CachedTokenChunks_CL'
+      columns: [
+        { name: 'TimeGenerated', type: 'datetime' }
+        { name: 'ReportDate', type: 'string' }
+        { name: 'WorkflowRunId', type: 'string' }
+        { name: 'BatchId', type: 'real' }
+        { name: 'SubscriptionId', type: 'string' }
+        { name: 'Deployment', type: 'string' }
+        { name: 'Backend', type: 'string' }
+        { name: 'CachedTokens', type: 'real' }
       ]
     }
   }
@@ -325,6 +398,7 @@ resource waitForCustomTables 'Microsoft.Resources/deploymentScripts@2023-08-01' 
   dependsOn: [
     customTable
     chargeBackChunksTable
+    cachedTokenChunksTable
   ]
 }
 
@@ -367,6 +441,8 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
           { name: 'ReportDate', type: 'string' }
           { name: 'WorkflowRunId', type: 'string' }
           { name: 'ChunkId', type: 'real' }
+          { name: 'ApimSubscriptionId', type: 'string' }
+          { name: 'BackendHost', type: 'string' }
           { name: 'ProductId', type: 'string' }
           { name: 'Luma', type: 'string' }
           { name: 'Workspace', type: 'string' }
@@ -387,6 +463,18 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
           { name: 'LastSeen', type: 'datetime' }
           { name: 'Regions', type: 'string' }
           { name: 'CallerIpAddresses', type: 'string' }
+        ]
+      }
+      'Custom-CachedTokenChunksStream': {
+        columns: [
+          { name: 'TimeGenerated', type: 'datetime' }
+          { name: 'ReportDate', type: 'string' }
+          { name: 'WorkflowRunId', type: 'string' }
+          { name: 'BatchId', type: 'real' }
+          { name: 'SubscriptionId', type: 'string' }
+          { name: 'Deployment', type: 'string' }
+          { name: 'Backend', type: 'string' }
+          { name: 'CachedTokens', type: 'real' }
         ]
       }
     }
@@ -410,6 +498,12 @@ resource dcr 'Microsoft.Insights/dataCollectionRules@2022-06-01' = {
         destinations: [ 'errorWorkspace' ]
         transformKql: 'source'
         outputStream: 'Custom-ChargeBackChunks_CL'
+      }
+      {
+        streams: [ 'Custom-CachedTokenChunksStream' ]
+        destinations: [ 'errorWorkspace' ]
+        transformKql: 'source'
+        outputStream: 'Custom-CachedTokenChunks_CL'
       }
     ]
   }
@@ -468,6 +562,15 @@ module sourceWorkspaceRbac 'modules/logAnalyticsRbac.bicep' = {
   scope: resourceGroup(sourceWorkspaceResourceGroup)
   params: {
     workspaceName: sourceLogAnalyticsWorkspace
+    principalId: userManagedIdentity.properties.principalId
+  }
+}
+
+module cachedMetricsWorkspaceRbac 'modules/logAnalyticsRbac.bicep' = if (cachedMetricsWorkspaceIsSeparate) {
+  name: 'cachedMetricsWorkspaceRbac'
+  scope: resourceGroup(cachedMetricsWorkspaceParts[2], cachedMetricsWorkspaceParts[4])
+  params: {
+    workspaceName: cachedMetricsWorkspaceParts[8]
     principalId: userManagedIdentity.properties.principalId
   }
 }
@@ -610,6 +713,7 @@ output errorWorkspaceId string = errorWorkspace.properties.customerId
 output sourceWorkspaceName string = sourceLogAnalyticsWorkspace
 output sourceWorkspaceResourceGroup string = sourceWorkspaceResourceGroup
 output sourceWorkspaceId string = sourceWorkspaceRbac.outputs.workspaceCustomerId
+output cachedTokenTransformDcrId string = enableCachedTokenDcr ? cachedTokenTransformDcr!.id : ''
 output zipFunctionAppName string = zipFunctionApp.name
 output appInsightsName string = appInsights.name
 output appInsightsConnectionString string = appInsights.properties.ConnectionString

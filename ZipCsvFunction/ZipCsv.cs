@@ -21,26 +21,33 @@ public class CsvToParquet
 
     private static readonly DataField[] Fields =
     [
+        new DataField<string?>("ReportDate"),
+        new DataField<string?>("ApimSubscriptionId"),
         new DataField<string?>("ProductId"),
         new DataField<string?>("Luma"),
         new DataField<string?>("Workspace"),
         new DataField<string?>("DeploymentName"),
         new DataField<string?>("ModelName"),
         new DataField<string?>("AccountName"),
-        new DataField<string?>("SubscriptionId"),
         new DataField<string?>("ResourceID"),
+        new DataField<string?>("SubscriptionId"),
         new DataField<string?>("SkuName"),
         new DataField<long?>("SkuCapacity"),
-        new DataField<string?>("BackendId"),
-        new DataField<string?>("Endpoint"),
+        new DataField<string?>("BackendHost"),
         new DataField<long?>("PromptTokens"),
+        new DataField<long?>("CachedTokens"),
+        new DataField<long?>("NonCachedPromptTokens"),
         new DataField<long?>("CompletionTokens"),
         new DataField<long?>("TotalTokens"),
         new DataField<long?>("Calls"),
+        new DataField<bool?>("CachedSourceMatched"),
         new DataField<DateTime?>("FirstSeen"),
         new DataField<DateTime?>("LastSeen"),
+        new DataField<string?>("BackendId"),
+        new DataField<string?>("Endpoint"),
         new DataField<string?>("Regions"),
-        new DataField<string?>("CallerIpAddresses")
+        new DataField<string?>("CallerIpAddresses"),
+        new DataField<string?>("CachedSourceStatus")
     ];
 
     private static readonly ParquetSchema Schema = new(Fields);
@@ -48,10 +55,12 @@ public class CsvToParquet
     // CSV column headers in expected order (must match Logic App output)
     private static readonly string[] ExpectedHeaders =
     [
-        "ProductId", "Luma", "Workspace", "DeploymentName", "ModelName",
-        "AccountName", "SubscriptionId", "ResourceID", "SkuName", "SkuCapacity",
-        "BackendId", "Endpoint", "PromptTokens", "CompletionTokens", "TotalTokens",
-        "Calls", "FirstSeen", "LastSeen", "Regions", "CallerIpAddresses"
+        "ReportDate", "ApimSubscriptionId", "ProductId", "Luma", "Workspace",
+        "DeploymentName", "ModelName", "AccountName", "ResourceID", "SubscriptionId",
+        "SkuName", "SkuCapacity", "BackendHost", "PromptTokens", "CachedTokens",
+        "NonCachedPromptTokens", "CompletionTokens", "TotalTokens", "Calls",
+        "CachedSourceMatched", "FirstSeen", "LastSeen", "BackendId", "Endpoint",
+        "Regions", "CallerIpAddresses", "CachedSourceStatus"
     ];
 
     public CsvToParquet(ILogger<CsvToParquet> logger)
@@ -222,26 +231,33 @@ public class CsvToParquet
         using var writer = await ParquetWriter.CreateAsync(Schema, stream);
         using var rg = writer.CreateRowGroup();
 
-        await rg.WriteColumnAsync(new DataColumn(Fields[0], rows.Select(r => Str(r, "ProductId")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[1], rows.Select(r => Str(r, "Luma")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[2], rows.Select(r => Str(r, "Workspace")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[3], rows.Select(r => Str(r, "DeploymentName")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[4], rows.Select(r => Str(r, "ModelName")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[5], rows.Select(r => Str(r, "AccountName")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[6], rows.Select(r => Str(r, "SubscriptionId")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[7], rows.Select(r => Str(r, "ResourceID")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[8], rows.Select(r => Str(r, "SkuName")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[9], rows.Select(r => Long(r, "SkuCapacity")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[10], rows.Select(r => Str(r, "BackendId")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[11], rows.Select(r => Str(r, "Endpoint")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[12], rows.Select(r => Long(r, "PromptTokens")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[13], rows.Select(r => Long(r, "CompletionTokens")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[14], rows.Select(r => Long(r, "TotalTokens")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[15], rows.Select(r => Long(r, "Calls")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[16], rows.Select(r => Dt(r, "FirstSeen")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[17], rows.Select(r => Dt(r, "LastSeen")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[18], rows.Select(r => Str(r, "Regions")).ToArray()));
-        await rg.WriteColumnAsync(new DataColumn(Fields[19], rows.Select(r => Str(r, "CallerIpAddresses")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[0], rows.Select(r => Str(r, "ReportDate")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[1], rows.Select(r => Str(r, "ApimSubscriptionId")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[2], rows.Select(r => Str(r, "ProductId")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[3], rows.Select(r => Str(r, "Luma")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[4], rows.Select(r => Str(r, "Workspace")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[5], rows.Select(r => Str(r, "DeploymentName")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[6], rows.Select(r => Str(r, "ModelName")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[7], rows.Select(r => Str(r, "AccountName")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[8], rows.Select(r => Str(r, "ResourceID")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[9], rows.Select(r => Str(r, "SubscriptionId")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[10], rows.Select(r => Str(r, "SkuName")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[11], rows.Select(r => Long(r, "SkuCapacity")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[12], rows.Select(r => Str(r, "BackendHost")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[13], rows.Select(r => Long(r, "PromptTokens")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[14], rows.Select(r => Long(r, "CachedTokens")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[15], rows.Select(r => Long(r, "NonCachedPromptTokens")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[16], rows.Select(r => Long(r, "CompletionTokens")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[17], rows.Select(r => Long(r, "TotalTokens")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[18], rows.Select(r => Long(r, "Calls")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[19], rows.Select(r => Bool(r, "CachedSourceMatched")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[20], rows.Select(r => Dt(r, "FirstSeen")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[21], rows.Select(r => Dt(r, "LastSeen")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[22], rows.Select(r => Str(r, "BackendId")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[23], rows.Select(r => Str(r, "Endpoint")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[24], rows.Select(r => Str(r, "Regions")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[25], rows.Select(r => Str(r, "CallerIpAddresses")).ToArray()));
+        await rg.WriteColumnAsync(new DataColumn(Fields[26], rows.Select(r => Str(r, "CachedSourceStatus")).ToArray()));
     }
 
     private static string? Str(Dictionary<string, string?> row, string key) =>
@@ -252,6 +268,9 @@ public class CsvToParquet
         if (!row.TryGetValue(key, out var v) || string.IsNullOrEmpty(v)) return null;
         return long.TryParse(v, out var result) ? result : null;
     }
+
+    private static bool? Bool(Dictionary<string, string?> row, string key) =>
+        row.TryGetValue(key, out var value) && bool.TryParse(value, out var result) ? result : null;
 
     private static DateTime? Dt(Dictionary<string, string?> row, string key)
     {
